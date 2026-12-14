@@ -20,7 +20,7 @@ import { todayISO } from './data'
 import type { Workout } from './data'
 
 beforeEach(() => {
-  vi.useFakeTimers()
+  vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2028-02-15T12:00:00'))
 })
 
@@ -182,5 +182,162 @@ describe('WorkoutCalendar', () => {
 
     expect(screen.queryByText('No workouts logged on this day.'))
       .not.toBeInTheDocument()
+  })
+})
+
+
+
+describe('WorkoutCalendar synchronization', () => {
+  const date = '2028-02-15'
+  const nextDate = '2028-02-16'
+
+  const getDay = (date: string, count: number) =>
+    screen.getByRole('button', {
+      name: `${date}: ${count} workouts`
+    })
+
+  it('automatically displays newly added workouts', () => {
+    const { rerender } = render(
+      <WorkoutCalendar workouts={[]} />
+    )
+
+    expect(getDay(date, 0)).not.toHaveClass('trained')
+
+    const workout = makeWorkout('w1', 'Push Day', date)
+
+    rerender(<WorkoutCalendar workouts={[workout]} />)
+
+    expect(getDay(date, 1)).toHaveClass('trained')
+  })
+
+  it('removes deleted workouts from the calendar', () => {
+    const workout = makeWorkout('w1', 'Push Day', date)
+
+    const { rerender } = render(
+      <WorkoutCalendar workouts={[workout]} />
+    )
+
+    expect(getDay(date, 1)).toHaveClass('trained')
+
+    rerender(<WorkoutCalendar workouts={[]} />)
+
+    expect(getDay(date, 0)).not.toHaveClass('trained')
+  })
+
+  it('updates the calendar when a workout date changes', () => {
+    const workout = makeWorkout('w1', 'Push Day', date)
+
+    const { rerender } = render(
+      <WorkoutCalendar workouts={[workout]} />
+    )
+
+    expect(getDay(date, 1)).toHaveClass('trained')
+
+    rerender(
+      <WorkoutCalendar
+        workouts={[{ ...workout, date: nextDate }]}
+      />
+    )
+
+    expect(getDay(date, 0)).not.toHaveClass('trained')
+    expect(getDay(nextDate, 1)).toHaveClass('trained')
+  })
+
+  it('updates workout counts after additions and deletions', () => {
+    const first = makeWorkout('w1', 'Push Day', date)
+    const second = makeWorkout('w2', 'Pull Day', date)
+
+    const { rerender } = render(
+      <WorkoutCalendar workouts={[first]} />
+    )
+
+    expect(getDay(date, 1)).toHaveClass('trained')
+
+    rerender(
+      <WorkoutCalendar workouts={[first, second]} />
+    )
+
+    expect(getDay(date, 2)).toHaveClass('trained')
+
+    rerender(<WorkoutCalendar workouts={[second]} />)
+
+    expect(getDay(date, 1)).toHaveClass('trained')
+  })
+
+  it('clears calendar indicators when all workouts are removed', () => {
+    const workouts = [
+      makeWorkout('w1', 'Push Day', date),
+      makeWorkout('w2', 'Leg Day', nextDate)
+    ]
+
+    const { rerender } = render(
+      <WorkoutCalendar workouts={workouts} />
+    )
+
+    expect(getDay(date, 1)).toHaveClass('trained')
+    expect(getDay(nextDate, 1)).toHaveClass('trained')
+
+    rerender(<WorkoutCalendar workouts={[]} />)
+
+    expect(getDay(date, 0)).not.toHaveClass('trained')
+    expect(getDay(nextDate, 0)).not.toHaveClass('trained')
+  })
+
+  it('updates selected date details automatically', () => {
+    const { rerender } = render(
+      <WorkoutCalendar workouts={[]} />
+    )
+
+    fireEvent.click(getDay(date, 0))
+
+    expect(
+      screen.getByText('No workouts logged on this day.')
+    ).toBeInTheDocument()
+
+    const workout = makeWorkout('w1', 'Push Day', date)
+
+    rerender(<WorkoutCalendar workouts={[workout]} />)
+
+    expect(getDay(date, 1)).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+
+    expect(screen.getByText(/Push Day/))
+      .toBeInTheDocument()
+
+    rerender(<WorkoutCalendar workouts={[]} />)
+
+    expect(screen.queryByText(/Push Day/))
+      .not.toBeInTheDocument()
+
+    expect(
+      screen.getByText('No workouts logged on this day.')
+    ).toBeInTheDocument()
+  })
+
+  it('updates workout details after editing', () => {
+    const workout = makeWorkout('w1', 'Push Day', date)
+
+    const { rerender } = render(
+      <WorkoutCalendar workouts={[workout]} />
+    )
+
+    fireEvent.click(getDay(date, 1))
+
+    expect(screen.getByText(/Push Day/))
+      .toBeInTheDocument()
+
+    rerender(
+      <WorkoutCalendar
+        workouts={[{ ...workout, name: 'Upper Body' }]}
+      />
+    )
+
+    expect(screen.queryByText(/Push Day/))
+      .not.toBeInTheDocument()
+
+    expect(screen.getByText(/Upper Body/))
+      .toBeInTheDocument()
   })
 })
