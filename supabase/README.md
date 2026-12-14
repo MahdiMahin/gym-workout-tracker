@@ -18,7 +18,8 @@ supabase/
 │   ├── 02_rls.test.sql         # users can only see their own data
 │   ├── 03_save_workout.test.sql# save_workout RPC + stats views
 │   ├── 04_auth_profile.test.sql# sign-up trigger, usernames, profile updates
-│   └── 05_workout_updates.test.sql # exercises by name, update_workout, PR sets, validation
+│   ├── 05_workout_updates.test.sql # exercises by name, update_workout, PR sets, validation
+│   └── 06_frontend_data_access.test.sql # the frontend's workout list, delete, exercise picker, profile edits
 └── seed.sql                    # Local-only demo data (empty for now)
 ```
 
@@ -70,6 +71,21 @@ await supabase.rpc('update_workout', { p_workout_id: workoutId, payload: { /* sa
 - `duration` may be a decimal; it is rounded to whole minutes.
 - Every exercise needs at least one set. Reps must be a whole number 1-10000 and weight 0-99999.99; otherwise the RPC raises a `23514` error with a message naming the exercise and set.
 - An `exercise_id` must be a global exercise or the user's own; another user's custom exercise is rejected (also enforced by RLS on `workout_exercises`, `template_exercises` and `goals`).
+
+## Frontend data access
+
+The frontend talks to Supabase directly with the user's session (`frontend/src/lib/workoutsApi.ts`); RLS scopes every query to that user.
+
+| UI feature | Query |
+|---|---|
+| Workout list, dashboard stats, volume charts, calendar, PRs, progress chart, CSV export | `from('workouts').select('id, name, workout_date, duration_minutes, notes, workout_exercises(id, position, exercises(name), workout_sets(id, set_number, reps, weight))').order('workout_date', desc).order('created_at', desc)`; the stats are computed in the browser from this one result |
+| Log a workout | `rpc('save_workout', { payload })` with exercises by name |
+| Edit a workout | `rpc('update_workout', { p_workout_id, payload })` |
+| Delete a workout | `from('workouts').delete().eq('id', id)`; exercises and sets go with it (`on delete cascade`) |
+| Exercise picker | `from('exercises').select('name').order('name')`: the global library plus the user's custom exercises |
+| Edit profile | `from('profiles').update({ display_name, bio, experience_level }).eq('id', userId)` |
+
+The API returns at most 1000 workouts per request (`max_rows` in `config.toml`, same default on the hosted project); paging is needed before a user can log more than that.
 
 ## Registration, login and profile
 
