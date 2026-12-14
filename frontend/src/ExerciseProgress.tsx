@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { TrendingUp } from 'lucide-react'
 import { formatDate } from './data'
 import type { Workout } from './data'
 import { exerciseOptions, exerciseProgress, progressSummary } from './exerciseStats'
 import type { ProgressMetric, ProgressPoint } from './exerciseStats'
+import { useChartSelection } from './useChartSelection'
+import { ChartTooltip } from './ChartTooltip'
 
 const MAX_POINTS = 12
 const METRICS: { id: ProgressMetric; label: string }[] = [
@@ -44,8 +46,15 @@ function useWidth<T extends Element>(fallback: number) {
   return [ref, width] as const
 }
 
-function ProgressLine({ points, metric }: { points: ProgressPoint[]; metric: ProgressMetric }) {
-  const [ref, width] = useWidth<HTMLDivElement>(600)
+const delta = (value: number, previous: number | undefined) => {
+  if (previous === undefined) return null
+  const change = Math.round((value - previous) * 10) / 10
+  if (change === 0) return { text: 'Same as last session', tone: '' }
+  return { text: `${change > 0 ? '+' : ''}${lb(change)} vs last session`, tone: change > 0 ? 'up' : 'down' }
+}
+
+function ProgressLine({ points, metric, before }: { points: ProgressPoint[]; metric: ProgressMetric; before?: ProgressPoint }) {
+  const [widthRef, width] = useWidth<HTMLDivElement>(600)
   const RIGHT = width - PAD_RIGHT
   const values = points.map(point => point[metric])
   const high = Math.max(...values), low = Math.min(...values)
@@ -58,8 +67,19 @@ function ProgressLine({ points, metric }: { points: ProgressPoint[]; metric: Pro
   const labelled = labelIndexes(points.length, Math.floor((RIGHT - LEFT) / DATE_LABEL_WIDTH) + 1)
   const anchor = (i: number) => points.length > 1 && i === 0 ? 'start' : points.length > 1 && i === points.length - 1 ? 'end' : 'middle'
 
+  const { ref, active, chartProps } = useChartSelection<HTMLDivElement>(
+    points.length, () => points.map((_, i) => x(i)), `${metric}:${points.map(point => point.date).join()}`)
+  // Stable, so React doesn't detach the chart element between renders while the tooltip measures it
+  const setRef = useCallback((element: HTMLDivElement | null) => {
+    widthRef.current = element
+    ref.current = element
+  }, [widthRef, ref])
+  const selected = active === null ? null : points[active]
+  const change = selected && active !== null ? delta(selected[metric], (active > 0 ? points[active - 1] : before)?.[metric]) : null
+
   return (
-    <div ref={ref} className="progress-chart">
+    <div {...chartProps} ref={setRef} className="progress-chart chart-interactive"
+      aria-label="Progress chart. Tap or hold a point, or use the arrow keys, to see its details.">
     <svg className="progress-svg" width={width} height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} role="img" aria-label={`${METRICS.find(m => m.id === metric)?.label} over the last ${points.length} sessions`}>
       {ticks.map(tick => (
         <g key={tick}>
@@ -67,22 +87,34 @@ function ProgressLine({ points, metric }: { points: ProgressPoint[]; metric: Pro
           <text className="progress-axis" x={LEFT - 8} y={y(tick) + 4} textAnchor="end">{Math.round(tick)}</text>
         </g>
       ))}
+      {active !== null && <line className="progress-guide" x1={x(active)} x2={x(active)} y1={TOP} y2={BOTTOM} />}
       {points.length > 1 && (
         <polyline className="progress-line" points={points.map((point, i) => `${x(i)},${y(point[metric])}`).join(' ')} />
       )}
       <g role="list">
         {points.map((point, i) => (
-          <circle key={point.date} role="listitem" aria-label={pointLabel(point, metric)}
-            className={i === points.length - 1 ? 'progress-dot latest' : 'progress-dot'}
-            cx={x(i)} cy={y(point[metric])} r={i === points.length - 1 ? 6 : 4.5}>
-            <title>{pointLabel(point, metric)}</title>
-          </circle>
+          <circle key={point.date} role="listitem" aria-label={pointLabel(point, metric)} data-index={i}
+            className={['progress-dot', i === points.length - 1 && 'latest', i === active && 'active'].filter(Boolean).join(' ')}
+            cx={x(i)} cy={y(point[metric])} r={i === active ? 7 : i === points.length - 1 ? 6 : 4.5} />
         ))}
       </g>
       {labelled.map(i => (
         <text key={points[i].date} className="progress-axis" x={x(i)} y={BOTTOM + 24} textAnchor={anchor(i)}>{shortDate(points[i].date)}</text>
       ))}
     </svg>
+    {selected && active !== null && (
+      <ChartTooltip chart={ref} anchor={() => ({ x: x(active), y: y(selected[metric]) })}>
+        <span>{formatDate(selected.date)}</span>
+        {metric === 'weight' ? <>
+          <strong>{lb(selected.weight)} × {selected.reps}</strong>
+          <span>Est. 1-rep max {lb(selected.oneRepMax)}</span>
+        </> : <>
+          <strong>{lb(selected.oneRepMax)}</strong>
+          <span>Est. from {lb(selected.weight)} × {selected.reps}</span>
+        </>}
+        {change && <span className={change.tone}>{change.text}</span>}
+      </ChartTooltip>
+    )}
     </div>
   )
 }
@@ -140,7 +172,7 @@ export function ExerciseProgress({ workouts }: { workouts: Workout[] }) {
           </div>
         )}
 
-        <ProgressLine points={points} metric={metric} />
+        <ProgressLine points={points} metric={metric} before={allPoints[allPoints.length - points.length - 1]} />
         {allPoints.length === 1 && (
           <p className="progress-hint"><TrendingUp size={15} /> Log {selected.name} again to see a trend.</p>
         )}
