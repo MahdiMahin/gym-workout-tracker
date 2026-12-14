@@ -146,7 +146,9 @@ So merging a PR is the deployment. Do not run `supabase db push` manually, and m
 
 ## CI
 
-`.github/workflows/supabase-ci.yml` runs on every PR or push to `main` that touches `supabase/**`:
+`.github/workflows/supabase-ci.yml` runs on every pull request targeting `main`
+and every push to `main`. It has no path filter, so it also runs for frontend,
+documentation and monitoring changes:
 
 1. `supabase db start`: fresh Postgres with all migrations applied
 2. `supabase db lint --fail-on error`
