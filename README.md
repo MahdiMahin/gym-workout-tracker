@@ -3,19 +3,29 @@
 
 # Gym Workout Tracker
 
-A project for planning and tracking gym workouts. The application and its
-features are not implemented yet; this README is a starting point to fill in as
-the project takes shape.
+A gym workout tracker with a working React frontend, Supabase authentication,
+and a PostgreSQL/Supabase backend.
 
 ## Status
 
-🚧 In development
+🚧 In development. The UI, sign-up/login, workout calendar, personal records,
+workout forms, and test suites are implemented. Workout data is currently stored
+in browser localStorage; database-backed workout saving is not enabled in the
+frontend yet.
+
+## Implemented features
+
+- Create account, log in and log out through Supabase Auth
+- Create and delete workout entries
+- Record exercises, sets, reps and weights in the browser
+- Review workout history in a calendar
+- Calculate personal records and workout statistics
+- Edit theme and reset demo workouts
 
 ## Planned features
 
-- Create and manage workout routines
-- Record exercises, sets, reps, and weights
-- Review workout history and progress
+- Save workouts and profiles to the hosted database from the frontend
+- Saved workout templates and exercise-library search
 
 ## Prerequisites
 
@@ -52,6 +62,15 @@ Run frontend tests from `frontend/`:
 npm run test
 ```
 
+Run frontend tests with coverage:
+
+```bash
+npm run test:coverage
+```
+
+The Frontend CI workflow runs this coverage command and adds the statement,
+branch, function and line percentages to the run summary.
+
 Run database tests from the repository root:
 
 ```bash
@@ -60,12 +79,16 @@ supabase test db
 
 ## Project structure
 
-Document the main directories and files here as the codebase grows.
-
+- `frontend/` — React, TypeScript and Vite app. See [frontend/README.md](frontend/README.md).
 - `supabase/` — backend: database migrations, Row Level Security, pgTAP tests and
   local Supabase config. See [supabase/README.md](supabase/README.md).
-- `.github/workflows/supabase-ci.yml` — applies migrations to a fresh database and
-  runs the database tests on every PR that touches `supabase/`.
+- `monitoring/` — API heartbeat script, metrics summary script and runbook.
+- `.github/workflows/frontend-ci.yml` — lint, tests/coverage and production build
+  for pull requests and pushes to `main`.
+- `.github/workflows/supabase-ci.yml` — migration apply, schema lint and pgTAP
+  tests for pull requests and pushes to `main`.
+- `.github/workflows/heartbeat.yml` — scheduled Supabase API probes and metrics
+  recording to the `metrics` branch.
 
 ## Configuration
 

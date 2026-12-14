@@ -1,10 +1,15 @@
 # Gym Workout Tracker — Frontend
 
-React 19 + TypeScript + Vite 7 + Tailwind CSS 4. The current UI is a **demo** with editable workout records stored in the browser's localStorage. It does not read/write production Supabase data.
+React 19 + TypeScript + Vite 7 + Tailwind CSS 4. The app includes sign-up and
+login through Supabase Auth, a profile provider, a workout calendar and personal
+records. Workout entries are currently stored in the browser's localStorage;
+the app does not yet read or write workout data through the production Supabase
+database.
 
 ## Run locally
 
-Requires Node.js 20.19+ or 22.12+.
+Requires Node.js 22 or newer. The installed `@supabase/supabase-js` package
+declares `node >=22.0.0`, and Frontend CI uses Node.js 22.
 
 ```bash
 cd frontend
@@ -19,22 +24,35 @@ Open the localhost URL shown by Vite (usually http://localhost:5173).
 ```bash
 npm run lint
 npm run test
+npm run test:coverage
 npm run build
 ```
 
+`npm run test:coverage` runs the Vitest suite once with V8 coverage. Frontend CI
+also runs that command and writes the statement, branch, function and line
+percentages to the check run summary. Coverage reports are uploaded as the
+`frontend-coverage` artifact.
+
 ## Supabase handoff
 
-Copy `.env.example` to `.env.local` and supply the project URL and **publishable** key after the backend team finalizes table schemas and Row Level Security. The client is prepared in `src/lib/supabase.ts`, but this demo intentionally does not send writes to Supabase. Do **not** expose service-role/secret keys in the browser or commit credentials.
+Copy `.env.example` to `.env.local` and supply the project URL and
+**publishable** key. Without those values, the app runs in local demo mode.
+With them, the sign-up/login and profile flows use Supabase Auth and the
+`profiles` table. Workout entries remain browser-local until the database
+integration is enabled. The client is in `src/lib/supabase.ts`. Do **not**
+expose service-role/secret keys in the browser or commit credentials.
 
 ## Pages
 
 - Dashboard — statistics and recent workouts
-- Workouts — add a demo workout with exercises, sets, reps, and weight
-- History — review workouts and delete demo entries
-- Progress — volume trend and personal record summaries
-- Profile — demo profile and project status
+- Workouts — add a local workout with exercises, sets, reps and weight
+- History — browse a workout calendar and search, review or delete local entries
+- Progress — volume trend and personal records from local workout data
+- Profile — signed-in account details, or the local demo profile when signed out
 
-Demo data is seeded the first time the app opens. The Reset demo action restores those records. Data entered in the browser is not shared with other users.
+Demo data is seeded the first time the app opens. The Reset demo action restores
+those records. While workout persistence remains browser-local, data is not
+shared with other users.
 
 ## Team workflow
 
