@@ -340,4 +340,21 @@ describe('WorkoutCalendar synchronization', () => {
     expect(screen.getByText(/Upper Body/))
       .toBeInTheDocument()
   })
+
+it('returns to today and refreshes the selected day after logging and deleting', () => {
+  const { rerender } = render(<WorkoutCalendar workouts={[]} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Previous month' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Today' }))
+  const day = screen.getByRole('button', { current: 'date' })
+  expect(day).toHaveAccessibleName('2028-02-15: 0 workouts')
+  expect(day).toHaveAttribute('aria-pressed', 'true')
+
+  rerender(<WorkoutCalendar workouts={[makeWorkout('1', 'Leg day', todayISO())]} />)
+  expect(day).toHaveClass('trained')
+  expect(screen.getByText(/Leg day/)).toBeInTheDocument()
+
+  rerender(<WorkoutCalendar workouts={[]} />)
+    expect(day).not.toHaveClass('trained')
+    expect(screen.getByText('No workouts logged on this day.')).toBeInTheDocument()
+  })
 })

@@ -6,7 +6,8 @@ import type { Workout } from './data'
 import { personalRecords } from './trainingInsights'
 
 export function WorkoutCalendar({ workouts }: { workouts: Workout[] }) {
-    const [month, setMonth] = useState(() => todayISO().slice(0, 7))
+    const today = todayISO()
+    const [month, setMonth] = useState(today.slice(0, 7))
     const [selected, setSelected] = useState<string | null>(null)
 
     const workoutsByDate = useMemo(() => {
@@ -52,6 +53,13 @@ export function WorkoutCalendar({ workouts }: { workouts: Workout[] }) {
                 </div>
 
                 <div className="calendar-controls">
+                    <button type="button" className="calendar-today" onClick={() => {
+                        const current = todayISO()
+                        setMonth(current.slice(0, 7))
+                        setSelected(current)
+                    }}>
+                        Today
+                    </button>
                     <button
                         type="button"
                         aria-label="Previous month"
@@ -97,6 +105,7 @@ export function WorkoutCalendar({ workouts }: { workouts: Workout[] }) {
                             type="button"
                             key={date}
                             aria-label={`${date}: ${count} workouts`}
+                            aria-current={today === date ? 'date' : undefined}
                             aria-pressed={selected === date}
                             className={`calendar-day ${count ? 'trained' : ''} ${selected === date ? 'selected' : ''}`}
                             onClick={() => setSelected(date)}
@@ -109,7 +118,7 @@ export function WorkoutCalendar({ workouts }: { workouts: Workout[] }) {
             </div>
 
             {selected && (
-                <div className="calendar-detail">
+                <div className="calendar-detail" aria-live="polite">
                     <strong>{formatDate(selected)}</strong>
 
                     {selectedWorkouts.length > 0 ? (

@@ -35,6 +35,7 @@ describe('app with Supabase auth', () => {
     render(<App/>)
     expect(await screen.findByText('Your fitness at a glance')).toBeInTheDocument()
     expect(await screen.findByText('@dom_lifts')).toBeInTheDocument()
+    expect(screen.queryByText(/DEMO MODE/)).not.toBeInTheDocument()
 
     const navigation = screen.getByRole('navigation', { name: 'Main navigation' })
     fireEvent.click(within(navigation).getByRole('button', { name: 'Profile' }))
