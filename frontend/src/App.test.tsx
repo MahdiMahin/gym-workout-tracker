@@ -86,3 +86,25 @@ describe('frontend demo', () => {
     expect(screen.getByRole('dialog', { name: 'Log a workout' })).toBeInTheDocument()
   })
 })
+
+describe('workout duration', () => {
+  beforeEach(() => localStorage.clear())
+  afterEach(cleanup)
+
+  it.each(['', '-1', '1.5', '1001'])('rejects "%s" minutes without losing the form', value => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: /Log workout/i }))
+    fireEvent.change(screen.getByLabelText('Duration (minutes)'), { target: { value } })
+    fireEvent.click(screen.getByRole('button', { name: /Save workout/i }))
+    expect(screen.getByRole('alert')).toHaveTextContent('whole number of minutes')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it.each(['0', '1000'])('saves the boundary value %s', value => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: /Log workout/i }))
+    fireEvent.change(screen.getByLabelText('Duration (minutes)'), { target: { value } })
+    fireEvent.click(screen.getByRole('button', { name: /Save workout/i }))
+    expect(JSON.parse(localStorage.getItem('gwt_demo_workouts_v1')!)[0].duration).toBe(Number(value))
+  })
+})
