@@ -116,13 +116,13 @@ function WorkoutForm({ onSave, onCancel }: { onSave: (workout: Workout) => void;
   )
 }
 function VolumeChart({ workouts }: { workouts: Workout[] }) {
-  const sorted = [...workouts].sort((a, b) => a.date.localeCompare(b.date)).slice(-7)
+  const sorted = [...workouts].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7).reverse()
   const values = sorted.map(workoutVolume)
   const max = Math.max(...values, 1)
   return <div className="chart"><div className="chart-grid"><span>{Math.round(max).toLocaleString()}</span><span>{Math.round(max/2).toLocaleString()}</span><span>0</span></div><div className="bars">
     {sorted.length === 0 ? <div className="empty-chart">Log a workout to see your volume trend.</div> : sorted.map((workout, i) =>
-      <div className="bar-column" key={workout.id} title={`${workout.name}: ${workoutVolume(workout).toLocaleString()} lb`}>
-        <div className={i === sorted.length - 1 ? 'bar active' : 'bar'} style={{height: `${Math.max(5, (workoutVolume(workout) / max) * 100)}%`}}/>
+      <div className="bar-column" key={workout.id} role="img" aria-label={`${workout.name}, ${formatDate(workout.date)}, ${values[i].toLocaleString()} lb`} title={`${workout.name}: ${workoutVolume(workout).toLocaleString()} lb`}>
+        <div className={i === sorted.length - 1 ? 'bar active' : 'bar'} style={{height: `${(values[i] / max) * 100}%`}}/>
         <span>{new Date(workout.date + 'T12:00:00').toLocaleDateString('en-US', {month:'short',day:'numeric'})}</span>
       </div>)}
   </div></div>
