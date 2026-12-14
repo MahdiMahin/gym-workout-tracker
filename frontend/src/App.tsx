@@ -31,7 +31,6 @@ const EXERCISES = ['Bench Press', 'Incline Dumbbell Press', 'Squat', 'Deadlift',
 const uid = () => typeof crypto !== 'undefined' && 'randomUUID' in crypto 
   ? crypto.randomUUID()
   : `id-${Date.now()}-${Math.random().toString(36).slice(2)}`
-const n = (value: string) => Math.max(0, Number(value) || 0)
 
 function loadWorkouts(): Workout[] {
   try {
@@ -72,6 +71,11 @@ function WorkoutForm({ onSave, onCancel }: { onSave: (workout: Workout) => void;
             setFormError('Enter a workout name and date.')
             return
           }
+          const minutes = Number(duration)
+          if (!duration.trim() || !Number.isInteger(minutes) || minutes < 0 || minutes > 1000) {
+            setFormError("Enter a whole number of minutes from 0 to 1000.")
+            return
+          }
           if (exercises.length === 0 || exercises.some(ex => !ex.name.trim() || ex.sets.length === 0)) {
             setFormError('Add at least one exercise with a set.')
             return
@@ -81,12 +85,12 @@ function WorkoutForm({ onSave, onCancel }: { onSave: (workout: Workout) => void;
             return
           }
           setFormError('')
-          onSave({ id: uid(), name: name.trim(), date, duration: n(duration), notes, exercises })
+          onSave({ id: uid(), name: name.trim(), date, duration: minutes, notes, exercises })
         }}>
           <div className="form-grid">
             <label className="field">Workout name<input required value={name} maxLength={80} onChange={e => setName(e.target.value)}/></label>
             <label className="field">Date<input required type="date" value={date} onChange={e => setDate(e.target.value)}/></label>
-            <label className="field">Duration (minutes)<input type="number" min="0" max="1000" value={duration} onChange={e => setDuration(e.target.value)}/></label>
+            <label className="field">Duration (minutes)<input required type="number" min="0" max="1000" value={duration} onChange={e => setDuration(e.target.value)}/></label>
           </div>
           <div className="form-section-head"><h3>Exercises</h3><button className="text-action" type="button" onClick={() => setExercises(prev => [...prev, { id: uid(), name: 'Lat Pulldown', sets: [{ id: uid(), reps: 10, weight: 0 }] }])}><Plus size={16}/> Add exercise</button></div>
           {exercises.map((exercise, index) => (
