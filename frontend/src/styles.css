@@ -54,3 +54,35 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-are
 @media (max-width: 620px) {
   .sidebar { padding-top: calc(25px + env(safe-area-inset-top)); padding-bottom: calc(16px + env(safe-area-inset-bottom)); padding-left: calc(15px + env(safe-area-inset-left)); }
 }
+
+/* ---- Progress by exercise ---- */
+.progress-controls{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:16px}
+.progress-select{display:flex;flex-direction:column;gap:6px;font-size:11px;font-weight:600;color:#abb5bc;min-width:200px}
+.progress-select select{background:#10151a;border:1px solid #34404b;color:#e5ecef;padding:10px 11px;border-radius:8px;font-size:13px}
+.progress-metric{display:inline-flex;background:#0f1216;border:1px solid #242a31;border-radius:9px;padding:3px;gap:3px}
+.progress-metric button{border:0;background:transparent;color:#9099a3;font-weight:700;font-size:11px;padding:8px 12px;border-radius:7px}
+.progress-metric button.selected{background:#242e24;color:#b8ef9b}
+.progress-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.progress-stats>div{background:#1b2027;border:1px solid #2a3139;border-radius:10px;padding:11px 13px}
+.progress-stats span{display:block;font-size:10px;color:#87929c;margin-bottom:6px}
+.progress-stats strong{font-size:17px;letter-spacing:-.3px}
+.progress-stats strong em{font-style:normal;font-size:11px;font-weight:600}
+.progress-stats strong.up{color:#a8ea8c}
+.progress-stats strong.down{color:#f2908a}
+.progress-chart{width:100%;overflow:hidden}
+.progress-svg{display:block;max-width:100%}
+.progress-grid{stroke:#242d31;stroke-width:1}
+.progress-axis{fill:#7d8991;font-size:11px}
+.progress-line{fill:none;stroke:#79bd65;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.progress-dot{fill:#3d6040;stroke:#a8e877;stroke-width:2}
+.progress-dot.latest{fill:#b6f090;stroke:#b6f090}
+.progress-hint{display:flex;align-items:center;gap:7px;color:#8aab80;font-size:11px;margin-top:6px}
+.light .progress-select select,.light .progress-metric{background:#f5f8f4;border-color:#dce5da;color:#243729}
+.light .progress-metric button.selected{background:#e8f5e6;color:#295b2b}
+.light .progress-stats>div{background:#f5f8f4;border-color:#dce5da}
+.light .progress-grid{stroke:#e1e9e0}
+.light .progress-stats strong.up{color:#2f7d32}
+.light .progress-stats strong.down{color:#b3261e}
+@media(max-width:620px){.progress-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.progress-select{min-width:0;flex:1 1 100%}.progress-metric{flex:1 1 100%}.progress-metric button{flex:1}}
+/* Safari zooms on focused fields under 16px */
+@media (max-width: 880px), (pointer: coarse) { .progress-select select { font-size: 16px; } }
