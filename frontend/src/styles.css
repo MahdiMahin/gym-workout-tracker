@@ -88,3 +88,19 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-are
 @media(max-width:620px){.progress-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.progress-select{min-width:0;flex:1 1 100%}.progress-metric{flex:1 1 100%}.progress-metric button{flex:1}}
 /* Safari zooms on focused fields under 16px */
 @media (max-width: 880px), (pointer: coarse) { .progress-select select { font-size: 16px; } }
+
+/* Settings toggle: `.setting-line span` (text styles) also matched the knob and pushed it down */
+.setting-line .toggle span { margin-top: 0; }
+
+/* iPhone Safari draws date inputs natively: they ignore width and padding,
+   overflow their grid column and come out shorter than the other fields */
+.form-grid .field { min-width: 0; }
+.field input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  min-height: calc(1.2em + 24px);
+  text-align: left;
+}
+.field input[type="date"]::-webkit-date-and-time-value { text-align: left; }
