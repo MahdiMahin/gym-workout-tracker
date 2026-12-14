@@ -14,6 +14,8 @@ import { useAuth } from './lib/auth-context'
 import { initials } from './lib/username'
 import { AuthScreen } from './AuthScreen'
 import { WorkoutCalendar, PersonalRecords } from './TrainingPanels'
+import { ExerciseProgress } from './ExerciseProgress'
+import { downloadWorkoutCSV } from './workoutExport'
 
 type Page = 'dashboard' | 'workouts' | 'history' | 'progress' | 'profile'
 type NavItem = { id: Page; label: string; icon: typeof Home }
@@ -31,7 +33,6 @@ const EXERCISES = ['Bench Press', 'Incline Dumbbell Press', 'Squat', 'Deadlift',
 const uid = () => typeof crypto !== 'undefined' && 'randomUUID' in crypto 
   ? crypto.randomUUID()
   : `id-${Date.now()}-${Math.random().toString(36).slice(2)}`
-const n = (value: string) => Math.max(0, Number(value) || 0)
 
 function loadWorkouts(): Workout[] {
   try {
@@ -72,6 +73,11 @@ function WorkoutForm({ onSave, onCancel }: { onSave: (workout: Workout) => void;
             setFormError('Enter a workout name and date.')
             return
           }
+          const minutes = Number(duration)
+          if (!duration.trim() || !Number.isInteger(minutes) || minutes < 0 || minutes > 1000) {
+            setFormError("Enter a whole number of minutes from 0 to 1000.")
+            return
+          }
           if (exercises.length === 0 || exercises.some(ex => !ex.name.trim() || ex.sets.length === 0)) {
             setFormError('Add at least one exercise with a set.')
             return
@@ -81,12 +87,12 @@ function WorkoutForm({ onSave, onCancel }: { onSave: (workout: Workout) => void;
             return
           }
           setFormError('')
-          onSave({ id: uid(), name: name.trim(), date, duration: n(duration), notes, exercises })
+          onSave({ id: uid(), name: name.trim(), date, duration: minutes, notes, exercises })
         }}>
           <div className="form-grid">
             <label className="field">Workout name<input required value={name} maxLength={80} onChange={e => setName(e.target.value)}/></label>
             <label className="field">Date<input required type="date" value={date} onChange={e => setDate(e.target.value)}/></label>
-            <label className="field">Duration (minutes)<input type="number" min="0" max="1000" value={duration} onChange={e => setDuration(e.target.value)}/></label>
+            <label className="field">Duration (minutes)<input required type="number" min="0" max="1000" value={duration} onChange={e => setDuration(e.target.value)}/></label>
           </div>
           <div className="form-section-head"><h3>Exercises</h3><button className="text-action" type="button" onClick={() => setExercises(prev => [...prev, { id: uid(), name: 'Lat Pulldown', sets: [{ id: uid(), reps: 10, weight: 0 }] }])}><Plus size={16}/> Add exercise</button></div>
           {exercises.map((exercise, index) => (
@@ -116,13 +122,13 @@ function WorkoutForm({ onSave, onCancel }: { onSave: (workout: Workout) => void;
   )
 }
 function VolumeChart({ workouts }: { workouts: Workout[] }) {
-  const sorted = [...workouts].sort((a, b) => a.date.localeCompare(b.date)).slice(-7)
+  const sorted = [...workouts].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7).reverse()
   const values = sorted.map(workoutVolume)
   const max = Math.max(...values, 1)
   return <div className="chart"><div className="chart-grid"><span>{Math.round(max).toLocaleString()}</span><span>{Math.round(max/2).toLocaleString()}</span><span>0</span></div><div className="bars">
     {sorted.length === 0 ? <div className="empty-chart">Log a workout to see your volume trend.</div> : sorted.map((workout, i) =>
-      <div className="bar-column" key={workout.id} title={`${workout.name}: ${workoutVolume(workout).toLocaleString()} lb`}>
-        <div className={i === sorted.length - 1 ? 'bar active' : 'bar'} style={{height: `${Math.max(5, (workoutVolume(workout) / max) * 100)}%`}}/>
+      <div className="bar-column" key={workout.id} role="img" aria-label={`${workout.name}, ${formatDate(workout.date)}, ${values[i].toLocaleString()} lb`} title={`${workout.name}: ${workoutVolume(workout).toLocaleString()} lb`}>
+        <div className={i === sorted.length - 1 ? 'bar active' : 'bar'} style={{height: `${(values[i] / max) * 100}%`}}/>
         <span>{new Date(workout.date + 'T12:00:00').toLocaleDateString('en-US', {month:'short',day:'numeric'})}</span>
       </div>)}
   </div></div>
@@ -152,7 +158,7 @@ function Tracker({ account }: { account?: Account }) {
   const bestWeight = Math.max(0, ...allExercises.flatMap(ex => ex.sets.map(set => set.weight)))
   const filtered = sorted.filter(w => w.name.toLowerCase().includes(query.toLowerCase()) || w.exercises.some(ex => ex.name.toLowerCase().includes(query.toLowerCase())))
   const record = (workout: Workout) => { setWorkouts(prev => [workout, ...prev]); setShowForm(false); setPage('history'); setToast('Workout saved to this browser') }
-  const remove = (id: string) => { if (!window.confirm('Delete this demo workout?')) return; setWorkouts(prev => prev.filter(w => w.id !== id)); setToast('Workout deleted') }
+  const remove = (id: string) => { if (!window.confirm('Delete this workout?')) return; setWorkouts(prev => prev.filter(w => w.id !== id)); setToast('Workout deleted') }
   const go = (next: Page) => { setPage(next); setMobileOpen(false); setQuery('') }
   const titles: Record<Page, { title: string; eyebrow: string; description: string }> = {
     dashboard: { title: 'Your fitness at a glance', eyebrow: 'OVERVIEW', description: 'Every rep counts. Keep the momentum going.' },
@@ -172,22 +178,22 @@ function Tracker({ account }: { account?: Account }) {
     </aside>
     {mobileOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setMobileOpen(false)}/>}
     <div className="main-area">
-      <header className="topbar"><div className="topbar-left"><button className="menu-button" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={21}/></button><span className="breadcrumb">Workspace</span><ChevronRight size={15}/><strong>{navItems.find(item => item.id === page)?.label}</strong></div><div className="top-actions"><span className="demo-pill"><span/> DEMO MODE</span><IconButton title="Toggle light/dark mode" onClick={() => setDark(p => !p)}><Moon size={19}/></IconButton><div className="avatar small">{account ? initials(account.name) : 'GT'}</div></div></header>
+      <header className="topbar"><div className="topbar-left"><button className="menu-button" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={21}/></button><span className="breadcrumb">Workspace</span><ChevronRight size={15}/><strong>{navItems.find(item => item.id === page)?.label}</strong></div><div className="top-actions">{!account && <span className="demo-pill"><span/> DEMO MODE</span>}<IconButton title="Toggle light/dark mode" onClick={() => setDark(p => !p)}><Moon size={19}/></IconButton><div className="avatar small">{account ? initials(account.name) : 'GT'}</div></div></header>
       <main className="content">
         <div className="page-header"><div><span className="eyebrow">{titles[page].eyebrow}</span><h1>{titles[page].title}</h1><p>{titles[page].description}</p></div>{page !== 'profile' && <button className="btn btn-primary" onClick={() => setShowForm(true)}><Plus size={18}/> Log workout</button>}</div>
         {page === 'dashboard' && <>
           <div className="welcome-banner"><div><span className="eyebrow">YOUR TRAINING JOURNEY</span><h2>Stronger every session.</h2><p>Show up, put in the work, and keep building a better you.</p><button className="btn btn-banner" onClick={() => setShowForm(true)}>Start a workout <ArrowUpRight size={17}/></button></div><div className="banner-art" aria-hidden="true"><div className="banner-ring ring-a"/><div className="banner-ring ring-b"/><Dumbbell size={112} strokeWidth={1.15}/></div></div>
           <div className="stats-grid"><div className="stat-card"><div className="stat-icon green"><Dumbbell size={20}/></div><span>Total Workouts</span><strong>{workouts.length}</strong><small><TrendingUp size={13}/> Sessions logged</small></div><div className="stat-card"><div className="stat-icon blue"><Activity size={20}/></div><span>Total Volume</span><strong>{totalVolume.toLocaleString()} <em>lb</em></strong><small><ArrowUpRight size={13}/> Weight × reps</small></div><div className="stat-card"><div className="stat-icon orange"><ListChecks size={20}/></div><span>Total Sets</span><strong>{totalSets}</strong><small><Check size={13}/> Across all sessions</small></div><div className="stat-card"><div className="stat-icon purple"><Weight size={20}/></div><span>Heaviest Set</span><strong>{bestWeight} <em>lb</em></strong><small><ArrowDownRight size={13}/> Highest logged weight</small></div></div>
-          <div className="dashboard-grid"><section className="panel"><div className="panel-heading"><div><h3>Training volume</h3><p>Volume lifted per workout</p></div><span className="period-tag">Last 7 sessions</span></div><VolumeChart workouts={workouts}/></section><section className="panel summary-panel"><div className="panel-heading"><div><h3>Quick overview</h3><p>Your training totals</p></div><Target size={19} className="muted"/></div><div className="summary-stat"><span>Exercises logged</span><strong>{allExercises.length}</strong></div><div className="summary-stat"><span>Average duration</span><strong>{workouts.length ? Math.round(workouts.reduce((sum,w) => sum + w.duration,0) / workouts.length) : 0} min</strong></div><div className="summary-stat"><span>Training sessions</span><strong>{workouts.length}</strong></div><div className="summary-foot"><span className="status-dot"/> Demo data stored locally</div></section></div>
+          <div className="dashboard-grid"><section className="panel"><div className="panel-heading"><div><h3>Training volume</h3><p>Volume lifted per workout</p></div><span className="period-tag">Last 7 sessions</span></div><VolumeChart workouts={workouts}/></section><section className="panel summary-panel"><div className="panel-heading"><div><h3>Quick overview</h3><p>Your training totals</p></div><Target size={19} className="muted"/></div><div className="summary-stat"><span>Exercises logged</span><strong>{allExercises.length}</strong></div><div className="summary-stat"><span>Average duration</span><strong>{workouts.length ? Math.round(workouts.reduce((sum,w) => sum + w.duration,0) / workouts.length) : 0} min</strong></div><div className="summary-stat"><span>Training sessions</span><strong>{workouts.length}</strong></div><div className="summary-foot"><span className="status-dot"/> {account ? 'Workouts are saved on this device' : 'Demo data stored locally'}</div></section></div>
           <section className="panel recent-panel"><div className="panel-heading"><div><h3>Recent workouts</h3><p>Your latest training sessions</p></div><button className="text-action" onClick={() => go('history')}>View all <ArrowRight size={16}/></button></div>{sorted.length ? sorted.slice(0,3).map(workout => <WorkoutRow key={workout.id} workout={workout}/>) : <div className="empty-state">No workouts yet. Log your first session.</div>}</section>
         </>}
         {page === 'workouts' && <><div className="page-feature"><div className="feature-icon"><Plus size={24}/></div><div><h3>Ready for your next session?</h3><p>Build a workout, add exercises, and record each set in one place.</p></div><button className="btn btn-primary" onClick={() => setShowForm(true)}>New workout <ArrowRight size={17}/></button></div><section className="panel"><div className="panel-heading"><div><h3>Recent training sessions</h3><p>Pick up where you left off</p></div></div>{sorted.map(workout => <WorkoutRow key={workout.id} workout={workout}/>)}{!sorted.length && <div className="empty-state">Your sessions will appear here.</div>}</section><div className="helper-note"><Settings2 size={17}/> Workout templates and exercise-library search are planned for future sprints.</div></>}
-        {page === 'history' && <><WorkoutCalendar workouts={workouts}/><section className="panel"><div className="panel-heading"><div><h3>All sessions</h3><p>{filtered.length} matching workouts</p></div><label className="search"><Search size={17}/><input placeholder="Search workouts..." value={query} onChange={e => setQuery(e.target.value)}/></label></div>{filtered.map(workout => <WorkoutRow key={workout.id} workout={workout} onDelete={remove} showDelete/>)}{!filtered.length && <div className="empty-state">No matching workouts found.</div>}</section></>}
-        {page === 'progress' && <><PersonalRecords workouts={workouts}/><div className="stats-grid compact"><div className="stat-card"><div className="stat-icon green"><TrendingUp size={20}/></div><span>Lifetime Volume</span><strong>{totalVolume.toLocaleString()} <em>lb</em></strong></div><div className="stat-card"><div className="stat-icon blue"><ListChecks size={20}/></div><span>Sets Completed</span><strong>{totalSets}</strong></div><div className="stat-card"><div className="stat-icon orange"><Dumbbell size={20}/></div><span>Workouts Logged</span><strong>{workouts.length}</strong></div></div><section className="panel"><div className="panel-heading"><div><h3>Volume by workout</h3><p>See how your training adds up</p></div><span className="period-tag">Recent sessions</span></div><VolumeChart workouts={workouts}/></section><div className="helper-note"><Activity size={17}/> Charts use demo data until Supabase integration is enabled.</div></>}
+        {page === 'history' && <><WorkoutCalendar workouts={workouts}/><section className="panel"><div className="panel-heading"><div><h3>All sessions</h3><p>{filtered.length} matching workouts</p></div><button className="btn btn-outline" type="button" disabled={sorted.length === 0} onClick={() => downloadWorkoutCSV(sorted)}>Export CSV</button><label className="search"><Search size={17}/><input placeholder="Search workouts..." value={query} onChange={e => setQuery(e.target.value)}/></label></div>{filtered.map(workout => <WorkoutRow key={workout.id} workout={workout} onDelete={remove} showDelete/>)}{!filtered.length && <div className="empty-state">No matching workouts found.</div>}</section></>}
+        {page === 'progress' && <><ExerciseProgress workouts={workouts}/><PersonalRecords workouts={workouts}/><div className="stats-grid compact"><div className="stat-card"><div className="stat-icon green"><TrendingUp size={20}/></div><span>Lifetime Volume</span><strong>{totalVolume.toLocaleString()} <em>lb</em></strong></div><div className="stat-card"><div className="stat-icon blue"><ListChecks size={20}/></div><span>Sets Completed</span><strong>{totalSets}</strong></div><div className="stat-card"><div className="stat-icon orange"><Dumbbell size={20}/></div><span>Workouts Logged</span><strong>{workouts.length}</strong></div></div><section className="panel"><div className="panel-heading"><div><h3>Volume by workout</h3><p>See how your training adds up</p></div><span className="period-tag">Recent sessions</span></div><VolumeChart workouts={workouts}/></section><div className="helper-note"><Activity size={17}/> {account ? 'Charts use the workouts saved on this device.' : 'Charts use demo data until Supabase integration is enabled.'}</div></>}
         {page === 'profile' && <>{account
           ? <section className="panel profile-card"><div className="profile-avatar">{initials(account.name)}</div><div><span className="eyebrow">ATHLETE PROFILE</span><h2>{account.name}</h2><p>{account.username ? `@${account.username}` : 'No username set'} · {account.email}</p>{account.experienceLevel && <p className="profile-level">{account.experienceLevel[0].toUpperCase() + account.experienceLevel.slice(1)}</p>}{account.bio && <p>{account.bio}</p>}</div><button className="btn btn-outline profile-logout" onClick={account.onSignOut}><LogOut size={16}/> Log out</button></section>
-          : <section className="panel profile-card"><div className="profile-avatar">GT</div><div><span className="eyebrow">ATHLETE PROFILE</span><h2>Demo Athlete</h2><p>Sign-in and account profiles will be enabled when Supabase authentication is configured.</p></div></section>}<section className="panel settings-panel"><div className="panel-heading"><div><h3>Application settings</h3><p>Customize your experience</p></div></div><div className="setting-line"><div><strong>Dark mode</strong><span>Switch the website appearance</span></div><button className={dark ? 'toggle on' : 'toggle'} aria-label="Toggle dark mode" aria-pressed={dark} onClick={() => setDark(v => !v)}><span/></button></div><div className="setting-line"><div><strong>Demo workouts</strong><span>Restore example workouts on this browser</span></div><button className="btn btn-outline" onClick={() => {setWorkouts(seedWorkouts);setToast('Demo workouts restored')}}>Reset demo</button></div><div className="setting-line"><div><strong>Supabase configuration</strong><span>{isSupabaseConfigured ? 'Environment variables detected; data operations are still demo-only' : 'Not configured — running in demo mode'}</span></div><span className="period-tag">{isSupabaseConfigured ? 'Client ready' : 'Pending'}</span></div></section></>}
-        <footer className="footer"><span>REPLOG · Gym Workout Tracker</span><span>CSC456 team project · Demo frontend</span></footer>
+          : <section className="panel profile-card"><div className="profile-avatar">GT</div><div><span className="eyebrow">ATHLETE PROFILE</span><h2>Demo Athlete</h2><p>Sign-in and account profiles will be enabled when Supabase authentication is configured.</p></div></section>}<section className="panel settings-panel"><div className="panel-heading"><div><h3>Application settings</h3><p>Customize your experience</p></div></div><div className="setting-line"><div><strong>Dark mode</strong><span>Switch the website appearance</span></div><button className={dark ? 'toggle on' : 'toggle'} aria-label="Toggle dark mode" aria-pressed={dark} onClick={() => setDark(v => !v)}><span/></button></div><div className="setting-line"><div><strong>{account ? 'Sample workouts' : 'Demo workouts'}</strong><span>Restore example workouts on this browser</span></div><button className="btn btn-outline" onClick={() => {setWorkouts(seedWorkouts);setToast(account ? 'Sample workouts restored' : 'Demo workouts restored')}}>{account ? 'Restore samples' : 'Reset demo'}</button></div><div className="setting-line"><div><strong>Supabase configuration</strong><span>{isSupabaseConfigured ? 'Sign-in uses Supabase; workouts are stored on this device for now' : 'Not configured — running in demo mode'}</span></div><span className="period-tag">{isSupabaseConfigured ? 'Client ready' : 'Pending'}</span></div></section></>}
+        <footer className="footer"><span>REPLOG · Gym Workout Tracker</span><span>CSC456 team project</span></footer>
       </main>
     </div>
     {toast && <div className="toast" role="status">{toast}<button aria-label="Dismiss notification" onClick={() => setToast('')}><X size={16}/></button></div>}
