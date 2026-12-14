@@ -6,7 +6,7 @@ export type Call = { table: string; steps: [string, ...unknown[]][] }
 
 // A stand-in for the Supabase query builder: every method records itself and
 // returns the builder; awaiting it resolves to what `respond` returns for that call.
-export function fakeClient(respond: (call: Call) => Result = () => ({ data: [], error: null })) {
+export function fakeClient(respond: (call: Call) => Result | Promise<Result> = () => ({ data: [], error: null })) {
   const calls: Call[] = []
   const builder = (table: string) => {
     const call: Call = { table, steps: [] }

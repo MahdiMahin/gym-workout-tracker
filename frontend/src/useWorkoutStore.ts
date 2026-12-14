@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { seedWorkouts } from './data'
 import type { Workout } from './data'
@@ -18,6 +18,8 @@ export function loadLocalWorkouts(): Workout[] {
   }
 }
 
+type Change = (list: Workout[]) => Workout[]
+
 export type WorkoutStore = {
   workouts: Workout[]
   loading: boolean
@@ -34,6 +36,15 @@ export function useWorkoutStore(client: SupabaseClient | null): WorkoutStore {
   const [workouts, setWorkouts] = useState<Workout[]>(() => client ? [] : loadLocalWorkouts())
   const [loading, setLoading] = useState(Boolean(client))
   const [error, setError] = useState('')
+  // Writes made while the first fetch is in flight. Its result may predate them,
+  // so they are replayed on top of it instead of being overwritten.
+  const loadingRef = useRef(Boolean(client))
+  const changesDuringLoad = useRef<Change[]>([])
+
+  const apply = useCallback((change: Change) => {
+    if (loadingRef.current) changesDuringLoad.current.push(change)
+    setWorkouts(change)
+  }, [])
 
   useEffect(() => {
     if (!client) localStorage.setItem(STORAGE_KEY, JSON.stringify(workouts))
@@ -42,29 +53,42 @@ export function useWorkoutStore(client: SupabaseClient | null): WorkoutStore {
   useEffect(() => {
     if (!client) return
     let active = true
+    loadingRef.current = true
+    changesDuringLoad.current = []
     setLoading(true)
     fetchWorkouts(client)
-      .then(list => { if (active) { setWorkouts(list); setError('') } })
+      .then(list => {
+        if (!active) return
+        setWorkouts(changesDuringLoad.current.reduce((current, change) => change(current), list))
+        setError('')
+      })
+      // On failure the state already holds every write made meanwhile
       .catch(caught => { if (active) setError(errorMessage(caught)) })
-      .finally(() => { if (active) setLoading(false) })
+      .finally(() => {
+        if (!active) return
+        loadingRef.current = false
+        changesDuringLoad.current = []
+        setLoading(false)
+      })
     return () => { active = false }
   }, [client])
 
   // Each write goes to Supabase first; local state changes only once it succeeded.
+  // The changes are idempotent, so a fetch that already includes a write is safe.
   const add = useCallback(async (workout: Workout) => {
     const saved = client ? { ...workout, id: await saveWorkout(client, workout) } : workout
-    setWorkouts(previous => [saved, ...previous])
-  }, [client])
+    apply(list => [saved, ...list.filter(item => item.id !== saved.id)])
+  }, [client, apply])
 
   const update = useCallback(async (workout: Workout) => {
     if (client) await updateWorkout(client, workout)
-    setWorkouts(previous => previous.map(item => item.id === workout.id ? workout : item))
-  }, [client])
+    apply(list => list.map(item => item.id === workout.id ? workout : item))
+  }, [client, apply])
 
   const remove = useCallback(async (id: string) => {
     if (client) await deleteWorkout(client, id)
-    setWorkouts(previous => previous.filter(item => item.id !== id))
-  }, [client])
+    apply(list => list.filter(item => item.id !== id))
+  }, [client, apply])
 
   // Demo mode only: "Reset demo" puts the sample workouts back.
   const replaceAll = useCallback((next: Workout[]) => { if (!client) setWorkouts(next) }, [client])
