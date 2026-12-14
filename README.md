@@ -9,15 +9,16 @@ and a PostgreSQL/Supabase backend.
 ## Status
 
 🚧 In development. The UI, sign-up/login, workout calendar, personal records,
-workout forms, and test suites are implemented. Workout data is currently stored
-in browser localStorage; database-backed workout saving is not enabled in the
-frontend yet.
+workout forms, and test suites are implemented. Signed-in users' workouts and
+profiles are stored in Supabase. Without Supabase configured, the app runs as a
+local demo that keeps sample workouts in browser localStorage.
 
 ## Implemented features
 
 - Create account, log in and log out through Supabase Auth
-- Create and delete workout entries
-- Record exercises, sets, reps and weights in the browser
+- Create, edit and delete workout entries
+- Record exercises, sets, reps and weights, saved to your account
+- Edit your profile (display name, bio, experience level)
 - Review workout history in a calendar
 - Calculate personal records and workout statistics
 - Edit theme and reset demo workouts
