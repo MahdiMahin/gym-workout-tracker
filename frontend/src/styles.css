@@ -36,3 +36,21 @@
 .calendar-day[aria-current="date"] { text-decoration: underline; text-underline-offset: 3px; }
 .calendar-day.selected { box-shadow: inset 0 0 0 1px #22c55e; }
 .calendar-detail { overflow-wrap: anywhere; }
+
+/* ---- iPhone Safari ---- */
+/* Safari zooms the page when a focused field's text is under 16px, and does not zoom back out */
+@media (max-width: 880px), (pointer: coarse) {
+  .field input, .field textarea, .editor-top select, .set-row input, .search input { font-size: 16px; }
+}
+/* 100vh includes the area behind Safari's toolbars; dvh is the height actually visible */
+@supports (height: 100dvh) {
+  .app-shell, .auth-shell { min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  .sidebar { min-height: 100dvh; height: 100dvh; }
+}
+/* viewport-fit=cover lets the page run under the notch and home bar, so keep content clear of them */
+body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.modal-backdrop { padding: max(15px, env(safe-area-inset-top)) max(15px, env(safe-area-inset-right)) max(15px, env(safe-area-inset-bottom)) max(15px, env(safe-area-inset-left)); }
+.toast { bottom: calc(23px + env(safe-area-inset-bottom)); right: calc(24px + env(safe-area-inset-right)); }
+@media (max-width: 620px) {
+  .sidebar { padding-top: calc(25px + env(safe-area-inset-top)); padding-bottom: calc(16px + env(safe-area-inset-bottom)); padding-left: calc(15px + env(safe-area-inset-left)); }
+}
