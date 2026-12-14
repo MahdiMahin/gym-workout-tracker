@@ -9,12 +9,16 @@ export type Profile = {
   experience_level: 'beginner' | 'intermediate' | 'advanced' | null
 }
 
+// The profile fields a user can edit on the Profile page
+export type ProfilePatch = Pick<Profile, 'display_name' | 'bio' | 'experience_level'>
+
 export type AuthState = {
   client: SupabaseClient
   session: Session | null
   profile: Profile | null
   loading: boolean
   signOut: () => Promise<void>
+  updateProfile: (patch: ProfilePatch) => Promise<void>
 }
 
 export const AuthContext = createContext<AuthState | null>(null)

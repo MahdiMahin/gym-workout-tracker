@@ -2,9 +2,9 @@
 
 React 19 + TypeScript + Vite 7 + Tailwind CSS 4. The app includes sign-up and
 login through Supabase Auth, a profile provider, a workout calendar and personal
-records. Workout entries are currently stored in the browser's localStorage;
-the app does not yet read or write workout data through the production Supabase
-database.
+records. Signed-in users' workouts are read from and written to Supabase
+(`src/lib/workoutsApi.ts`); without Supabase configured the app runs as a local
+demo backed by localStorage.
 
 ## Run locally
 
@@ -38,8 +38,10 @@ percentages to the check run summary. Coverage reports are uploaded as the
 Copy `.env.example` to `.env.local` and supply the project URL and
 **publishable** key. Without those values, the app runs in local demo mode.
 With them, the sign-up/login and profile flows use Supabase Auth and the
-`profiles` table. Workout entries remain browser-local until the database
-integration is enabled. The client is in `src/lib/supabase.ts`. Do **not**
+`profiles` table, and workouts are loaded, saved, edited and deleted in Supabase
+(see `src/lib/workoutsApi.ts` and `src/useWorkoutStore.ts`). Signed-in users never
+see the sample workouts; a new account starts with empty charts and zero totals.
+The client is in `src/lib/supabase.ts`. Do **not**
 expose service-role/secret keys in the browser or commit credentials.
 
 ## Pages
