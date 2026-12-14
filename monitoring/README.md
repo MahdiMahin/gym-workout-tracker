@@ -1,6 +1,14 @@
 # API heartbeat
 
-A scheduled GitHub Actions workflow (`.github/workflows/heartbeat.yml`) that checks the live Supabase API every 15 minutes and records whether it worked and how long it took. It is how we measure backend availability and latency.
+A scheduled GitHub Actions workflow (`.github/workflows/heartbeat.yml`) that
+probes the live Supabase API and records whether it worked and how long it took.
+It is how we measure backend availability and latency.
+
+The workflow is configured with cron times of `8,23,38,53 * * * *`, which
+nominally fires four times per hour. GitHub schedules are not exact: GitHub can
+delay or skip workflow runs when its runners are busy, especially in public
+repositories, so this workflow usually does not produce a run every 15 minutes.
+Do not treat 15-minute cadence as an execution guarantee.
 
 ## What it checks
 
